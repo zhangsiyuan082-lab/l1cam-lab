@@ -1,7 +1,7 @@
 {
-  "name": "L1CAM 实验工作台（iPad 本地版）",
+  "name": "L1CAM 实验工作台（个人同步版）",
   "short_name": "L1CAM实验",
-  "description": "L1CAM 科研实验本地记录：样本库存、WB、qPCR、实验档案；数据只保存在本机浏览器，可导出状态摘要 / 增量记录 / 完整备份。",
+  "description": "L1CAM 科研实验本地记录：样本库存、WB、qPCR、实验档案；默认本机保存，可选择私人同步，可导出状态摘要 / 增量记录 / 完整备份。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

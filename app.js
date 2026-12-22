@@ -164,7 +164,7 @@ function readLegacyIdb(){
   if(location.protocol!=='http:'&&location.protocol!=='https:'){
     $('status').textContent=(window.LABCAM_IPAD?'请通过 https 地址打开（并添加到主屏幕）':'未通过本地服务打开：已停用离线/文件模式');
     $('view').innerHTML=window.LABCAM_IPAD
-      ? '<h2>请通过 https 地址打开本系统</h2><p class="warn">直接打开本地 HTML 文件（file://）时浏览器不允许持久保存数据。请使用部署好的 https 链接，在 iPad Safari 里点「分享 → 添加到主屏幕」后使用；数据只保存在当前浏览器本机。</p>'
+      ? '<h2>请通过 https 地址打开本系统</h2><p class="warn">直接打开本地 HTML 文件（file://）时浏览器不允许持久保存数据。请使用部署好的 https 链接，在 iPad Safari 里点「分享 → 添加到主屏幕」后使用；登录并确认后可开启云同步。</p>'
       : '<h2>请通过本地服务打开本系统</h2><p class="warn">当前是浏览器直接打开文件（file://）或非本机地址。为避免出现第二套独立库存，V0.2 已停用 file:// 离线模式。</p><p>请在 lab-manager 目录运行 <span class="mono">node server.cjs</span>，然后访问 <span class="mono">http://127.0.0.1:8765/lab-manager/index.html</span>。数据统一保存在项目内的 <span class="mono">lab-manager/data/</span>。</p>';
     const nav=$('nav'); if(nav)nav.innerHTML='';
     return;

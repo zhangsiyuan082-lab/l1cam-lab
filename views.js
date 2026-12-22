@@ -38,6 +38,7 @@ let tfState=null;           // {kind, rule, srcId}
 let tfSeq=1;                // 分装子样本自动编号序号
 let backupsCache=[], fullBackupsCache=[], fullBackupsLoaded=false, pendingImport=null, healthInfo=null, backupsLoaded=false;
 
+window.labDraftDirty=()=>!!expDraft?.dirty;
 function markDirty(){if(expDraft)expDraft.dirty=true}
 function getExpDraft(id){
   const saved=state.experiments.find(e=>e.id===id);

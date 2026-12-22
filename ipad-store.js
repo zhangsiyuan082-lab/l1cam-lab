@@ -52,7 +52,7 @@ function idbStore(){
 
   return {
     mode:'idb',
-    label:'本机存储 · IndexedDB（仅本设备）',
+    label:'本机已保存 · 云端进度见账号与同步',
 
     async load(){
       await openDB();await loadRecs();
@@ -84,7 +84,7 @@ function idbStore(){
           }
         }
       }catch{}
-      await finished;
+      await finished;window.dispatchEvent(new Event('labSaved'));
       return rv;
     },
     async putFile(file){
@@ -118,7 +118,7 @@ function idbStore(){
       let bytes=0;for(const r of recs.values()) bytes+=(r.meta&&r.meta.size)||0;
       const rv=(await kvGet('revision'))||0;
       let est=null;try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();est={usage:e.usage||0,quota:e.quota||0}}}catch{}
-      return {idb:true,dataDir:'iPad 本机浏览器 IndexedDB（仅本设备，不联网）',isDefault:true,dbFile:'IndexedDB · '+DB_NAME,
+      return {idb:true,dataDir:'iPad 本机浏览器 IndexedDB（本机缓存）',isDefault:true,dbFile:'IndexedDB · '+DB_NAME,
         revision:rv,attachments:recs.size,attachmentBytes:bytes,backups:0,fullBackups:0,storage:est};
     },
 
@@ -127,14 +127,18 @@ function idbStore(){
     async metaPut(k,v){return await metaPut(k,v)},
     async listFileRecs(){await openDB();await loadRecs();return [...recs.values()].map(r=>({meta:r.meta,blob:r.blob}))},
     /* 整库替换（恢复完整备份用）：一次事务清空并写入 state/revision/files */
-    async replaceAll(nextState,nextRev,fileEntries){
+    async replaceAll(nextState,nextRev,fileEntries,sync){
       const d=await openDB();
-      const t=d.transaction(['kv','files'],'readwrite');
+      const t=d.transaction(['kv','files','meta'],'readwrite');
+      const finished=done(t);finished.catch(()=>{});
+      const cur=await req(t.objectStore('kv').get('revision'));
+      if((cur||0)!==nextRev-1){t.abort();throw Error('本机版本已变化，请刷新');}
+      if(sync)t.objectStore('meta').put(sync,'cloudBase');
       const kv=t.objectStore('kv'),fs=t.objectStore('files');
       kv.put(nextState,'state');kv.put(nextRev,'revision');
       fs.clear();
       for(const fe of fileEntries) fs.put({meta:fe.meta,blob:fe.blob},fe.meta.id);
-      await done(t);
+      await finished;
       revokeUrls();
       recs.clear();
       for(const fe of fileEntries) recs.set(fe.meta.id,{meta:fe.meta,blob:fe.blob});

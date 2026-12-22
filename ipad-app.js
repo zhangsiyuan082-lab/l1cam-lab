@@ -1,7 +1,7 @@
 'use strict';
 /* L1CAM Lab Manager · iPad 本地版应用层
    在 views.js 之后加载：覆盖「数据管理」页为三导出 + 恢复/合并入口，并负责备份提醒、PWA 注册。
-   不联网、不调用 AI、不向任何服务器上传数据；数据只在当前浏览器的 IndexedDB。 */
+   离线缓存和备份。云同步由 cloud.js 单独管理。 */
 (function(){
   const V=$('view');
   const ipadGuard=fn=>async(...a)=>{try{return await fn(...a)}catch(err){toast(err.message||String(err),'error');try{console.warn('[iPad 操作未完成]',err&&err.message?err.message:err)}catch{}}};
@@ -31,7 +31,7 @@
     L.push('# L1CAM 科研状态摘要（iPad 导出）','');
     L.push('- 导出时间：'+new Date().toLocaleString('zh-CN',{hour12:false}));
     L.push('- 数据修订版本：revision '+rev+' · 数据结构 V'+(s.version||2));
-    L.push('- 来源：iPad 实验工作台（浏览器本机 IndexedDB；不联网）');
+    L.push('- 来源：iPad 实验工作台（本机 IndexedDB 快照）');
     L.push('- 说明：只汇总本机已录入内容；「未知 / 待核实」单列，不能当作 0、阴性或已完成。','');
     L.push('## 1. 当前库存（仅实存；待到货单列）','');
     const cs=Lab.cellSummary(s);
@@ -334,7 +334,7 @@
     h+=`<div class="card"><h4>本机存储（iPad 浏览器 IndexedDB）</h4>
       <p class="small muted" id="ipad-store-info">读取中…</p>
       <p class="small" id="ipad-remind">—</p>
-      <div class="alertbox" style="margin-top:8px"><b>重要：</b>数据只保存在这台设备的这个浏览器里，不联网、不上传任何服务器。清除 Safari 网站数据、删除主屏幕图标或更换设备都可能丢数据——<b>请定期导出完整备份（ZIP）并存到 iPad「文件」App / iCloud 云盘</b>。日常发给 ChatGPT 分析只需用「导出最新科研状态」。</div></div>`;
+      <div class="alertbox" style="margin-top:8px"><b>重要：</b>未开启同步时仅保存在本机。登录并确认同步后，记录和附件会上传到私人云库。清除 Safari 网站数据、删除主屏幕图标或更换设备都可能丢数据——<b>请定期导出完整备份（ZIP）并存到 iPad「文件」App / iCloud 云盘</b>。日常发给 ChatGPT 分析只需用「导出最新科研状态」。</div></div>`;
     h+=`<div class="card" style="margin-top:12px"><h4>① 导出最新科研状态（Markdown · 日常发给 ChatGPT）</h4>
       <p class="small muted">包含当前库存、已确认实验结果、在研实验、研究任务、待办事项、未知/待核实信息与最新修订版本。不含原始附件，体积小；平时发这个即可。</p>
       <div class="row"><button id="ex-status" class="primary">导出最新科研状态</button><span class="small muted" id="ex-last-status">—</span></div></div>`;
@@ -351,7 +351,7 @@
         <p class="small muted">JSON 恢复要求附件已内嵌（dataURL）；日常归档优先用 ZIP 完整备份。</p>
       </details></div>`;
     h+=`<div class="card" style="margin-top:12px"><h4>本机自动留底（误删 / 误覆盖找回）</h4>
-      <p class="small muted">每次保存前，系统会自动把上一版数据留在本机（最多保留最近 4 版）；执行「从完整备份恢复」前也会留一份。发现数据少了、空了或不对时，在这里点「恢复此版」即可回到之前的状态。<b>恢复本身也会先把当前状态留底</b>，所以点错了还能再找回来；恢复不联网、不需要重新导入。</p>
+      <p class="small muted">每次保存前，系统会自动把上一版数据留在本机（最多保留最近 4 版）；执行「从完整备份恢复」前也会留一份。发现数据少了、空了或不对时，在这里点「恢复此版」即可回到之前的状态。<b>恢复本身也会先把当前状态留底</b>，所以点错了还能再找回来；开启同步时恢复结果会同步至云端。</p>
       <div id="auto-snaps-box"><p class="small muted">读取中…</p></div></div>`;
     h+=`<div class="card" style="margin-top:12px"><h4>提醒与质控阈值</h4><div class="row">
       <label class="inline">复孔 SD 上限 <input id="st-sd" type="number" step="any" value="${s.settings.techSdLimit}" style="width:90px"></label>
