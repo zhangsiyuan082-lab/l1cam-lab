@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
+<title>L1CAM 实验工作台 · iPad 本地版</title>
+<meta name="theme-color" content="#0f3b44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="L1CAM 实验">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-ipad.css">
+
+</head>
+<body>
+<div class="layout">
+  <aside class="side">
+    <div class="brand"><small>L1CAM LAB MANAGER</small><div class="ver">V0.4.0 · iPad</div><div class="tag">样本 · 实验 · 追溯</div></div>
+    <nav id="nav"></nav>
+    <div id="storeBadge" class="storebadge">…</div>
+  </aside>
+  <main>
+    <div class="ipad-bar">📱 <b>iPad 本地工作台</b>：数据只保存在本机浏览器，不联网、不上传。日常点「数据管理 → 导出最新科研状态」发给 ChatGPT；定期导出完整备份到 iPad「文件」App。</div>
+    <div id="backup-warn" class="backup-warn" hidden></div>
+    <div id="status" class="status">正在打开本机数据库…</div>
+    <section id="view"></section>
+  </main>
+</div>
+<div id="modal" class="mask" hidden>
+  <div class="modal">
+    <div class="modal-head"><b id="modalTitle"></b><button type="button" class="x" data-close>✕</button></div>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-foot"><button type="button" data-close>取消</button><button type="button" id="modalOk" class="primary">确定</button></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script src="core.js"></script>
+<script src="seed-ipad.js"></script>
+<script src="zipb.js"></script>
+<script src="ipad-store.js"></script>
+<script src="app.js"></script>
+<script src="views.js"></script>
+<script src="ipad-app.js"></script>
+<datalist id="cultureLines"><option value="耐药维持线"><option value="无药实验线"><option value="待确认"></datalist></body>
+</html>
