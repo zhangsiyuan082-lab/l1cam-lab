@@ -15,7 +15,6 @@ const ATTR_FIELDS={
   '细胞沉淀':[['pbsWashed','PBS 清洗'],['lysed','是否裂解'],['collectDate','收集日期']],
   '外购':[['vendor','购买来源'],['product','产品名称'],['arrivalDate','到货日期']],
 };
-const COLS=['1','2','3','4','5','6','7','8','9','10','11','12'], ROWS=['A','B','C','D','E','F','G','H'];
 
 function guard(fn){return async(...a)=>{try{return await fn(...a)}catch(err){toast(err.message||String(err),'error');try{console.warn('[操作未完成]',err&&err.message?err.message:err)}catch{}}}}
 const opt=(v,label,cur)=>`<option value="${esc(v)}"${String(cur)==String(v)?' selected':''}>${esc(label)}</option>`;
@@ -33,7 +32,6 @@ let invFilter={kw:'',cell:'',type:'',status:''};
 let expFilter={status:'',kw:''};
 let ledgerFilter={sample:'',kind:'',kw:''};
 let expDraft=null;          // {id, data, dirty}
-let qpSel=null;
 let tfState=null;           // {kind, rule, srcId}
 let tfSeq=1;                // 分装子样本自动编号序号
 let backupsCache=[], fullBackupsCache=[], fullBackupsLoaded=false, pendingImport=null, healthInfo=null, backupsLoaded=false;
@@ -779,7 +777,7 @@ function newExpDialog(type){
       plan:'',actual:'',result:'',quality:'',review:'',conclusion:'',next:'',
       wb,wells:{},files:[],reference:'GAPDH',control:'',analysis:null,log:[],consumedOpIds:[],consumeLinks:[],createdAt:now,updatedAt:now};
     await commit('新建实验 '+eid,s=>{if(s.experiments.some(e=>e.id===eid))throw Error('实验编号已存在: '+eid);s.experiments.push(exp);return s});
-    expDraft=null;qpSel=null;
+    expDraft=null;
     go('#/exp/'+encodeURIComponent(eid));
   },'创建');
 }
@@ -962,62 +960,16 @@ function wbBoardHtml(d){
   }
   return h;
 }
-function wellCtText(t){
-  t=t||{};
-  const has=(t.sample||t.gene||t.kind);
-  if(t.ctStatus==='missing') return '<span class="ct-missing">缺</span>';
-  if(Number.isFinite(t.ct)) return String(t.ct);
-  if(t.ctStatus==='nd'||(has&&t.ct===null)) return 'ND';
-  return has?'<span class="ct-missing">缺</span>':'';
-}
-function wellHtml(w,t){
-  t=t||{};
-  const cls=['well'];
-  if(t.kind==='NTC')cls.push('kind-NTC');else if(t.kind==='NRT')cls.push('kind-NRT');else if(t.sample)cls.push('q'+(hashStr(t.sample)%8));
-  if(t.exclude)cls.push('excluded');
-  if(qpSel===w)cls.push('sel');
-  const ex=t.exclude?' <span style="color:#b42318">✕</span>':'';
-  const tip=[t.kind||'',t.sample||'',t.bioRep?'生物学样本 '+t.bioRep:'',t.gene||'',t.exclude?'已排除'+(t.excludeReason?'：'+t.excludeReason:''):''].filter(Boolean).join(' · ');
-  return `<button type="button" class="${cls.join(' ')}" data-act="qpWell" data-id="${w}" title="${esc(tip)}"><b>${w}${ex}</b>${t.kind==='NTC'?'NTC':t.kind==='NRT'?'No-RT':esc(t.sample||'')}${t.bioRep?'<span class="wbio">'+esc(t.bioRep)+'</span>':''}<br>${esc(t.gene||'')} ${wellCtText(t)}</button>`;
-}
 function tableHtml(head,rows,emptyMsg){
   if(!rows.length)return '<div class="empty">'+(emptyMsg||'无数据')+'</div>';
   return '<div class="tblwrap"><table><thead><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function qpBoardHtml(d){
   const q=Lab.qpcr(d,state.settings);
-  const ref=d.reference||'',ctrl=d.control||'';
-  let h=`<h3>qPCR 排板与结果</h3><div class="row">
-    <label class="inline">内参 <input id="qp-ref" value="${esc(ref)}" style="width:90px" placeholder="如 GAPDH"></label>
-    <label class="inline">校准样本 <input id="qp-ctrl" value="${esc(ctrl)}" style="width:90px" placeholder="如 C"></label>
-    <span class="muted small">计算方法：<b>2^-ΔΔCt</b>（假设扩增效率≈100%）。点击孔位 → 在下方编辑：同一 (样本, 靶标, 生物学样本编号) 的孔 = 技术复孔；不同生物学样本编号（如 C-Bio1 / C-Bio2）才是独立生物学重复。</span></div>
-   <div class="platewrap" style="margin-top:10px"><div></div>${COLS.map(c=>`<div class="ch">${c}</div>`).join('')}
-   ${ROWS.map(r=>`<div class="rl">${r}</div>`+COLS.map(c=>wellHtml(r+c,d.wells[r+c])).join('')).join('')}</div>
-   <p class="small muted">孔内第三行：数字=Ct；<b>ND</b>=未检出（Undetermined）；<span class="ct-missing">缺</span>=未录入 Ct；✕=已排除。三种状态分开记录，不计入同一均值。</p>`;
-  if(qpSel){
-    const t=d.wells[qpSel]||{};
-    const isCtrl=t.kind==='NTC'||t.kind==='NRT';
-    const nd=t.ctStatus==='nd'||(t.ctStatus===undefined&&t.ct===null&&(t.sample||t.gene||t.kind));
-    const statusNote=isCtrl?'对照孔（NTC / No-RT）：不计入相对表达计算':(t.kind!==undefined&&t.ctStatus==='missing'&&(t.sample||t.gene)?'<span class="warn">当前状态：Ct 未录入</span>':'');
-    h+=`<div class="card" style="margin-top:10px"><h4>孔位 ${qpSel}</h4><div class="params">
-      <label>孔类型<select id="qw-kind">${opt('','样本孔（目标/内参）',t.kind||'')}${opt('NTC','NTC 无模板对照',t.kind||'')}${opt('NRT','No-RT 对照',t.kind||'')}</select></label>
-      <label>样本编号<input id="qw-sample" value="${esc(t.sample||'')}" placeholder="如 C / T"></label>
-      <label>靶标 / 基因<input id="qw-gene" value="${esc(t.gene||'')}" placeholder="如 L1CAM / GAPDH"></label>
-      <label>生物学样本编号 <span class="warn">*</span><input id="qw-bio" value="${esc(t.bioRep||'')}" placeholder="如 C-Bio1 / T-Bio1（样本孔必填）"></label>
-      <label>Ct 值<input id="qw-ct" type="number" step="any" value="${Number.isFinite(t.ct)?t.ct:''}" ${nd?'disabled':''} placeholder="未检出请勾选右侧"></label>
-      <label class="inline"><input type="checkbox" id="qw-nd" ${nd?'checked':''}> 未检出（Undetermined）</label>
-      <label>排除原因<input id="qw-exreason" value="${esc(t.excludeReason||'')}"></label></div>
-      <div class="row"><label class="inline"><input type="checkbox" id="qw-exclude" ${t.exclude?'checked':''}> 排除此孔（不计入计算，记录保留）</label>
-      <button class="primary sm" data-act="qpApplyWell">应用到该孔</button><button class="sm" data-act="qpClearWell">清空该孔</button>
-      <span class="small muted">${statusNote}</span></div>
-      <p class="small muted">每个样本孔必须填「生物学样本编号」：同一 (样本, 靶标, 生物学样本编号) 的多个孔才是技术复孔；技术复孔数量不会被当作生物学样本数。</p></div>`;
-  }else h+='<p class="muted small">未选择孔位：点击 96 孔板中的孔位进行编辑。</p>';
-  h+=`<details style="margin-top:10px"><summary>批量导入 Ct（CSV / TSV）与结果导出</summary>
-    <div class="row" style="margin:8px 0"><textarea id="qp-ct-text" style="min-height:90px;max-width:540px" placeholder="Well,Ct&#10;A1,23.4&#10;A2,23.6&#10;B1,Undetermined"></textarea></div>
-    <div class="row"><button data-act="qpImportCt">导入 Ct 到草稿（仅覆盖对应孔位的 Ct）</button>
+  let h=QpcrPlate.html(d,state)+`<div class="row">
     <button class="sm" data-act="qpCsv" data-id="raw">导出 原始Ct表.csv</button><button class="sm" data-act="qpCsv" data-id="qc">导出 质量控制表.csv</button>
     <button class="sm" data-act="qpCsv" data-id="results">导出 ΔCt/相对表达.csv</button><button class="sm" data-act="qpCsv" data-id="bio">导出 生物学样本汇总.csv</button></div>
-    <p class="muted small">CSV/TSV 表头须为 Well,Ct（或 Well&lt;Tab&gt;Ct）；未检出用空白或 Undetermined（记为 ND）。导入只更新「Ct 值」与未检出状态，不覆盖排板/样本/靶标/生物学样本编号；导入后请检查并「保存实验」。</p></details>`;
+    <p class="muted small">相对表达按 2^-ΔΔCt 计算，假设扩增效率约 100%。</p>`;
   h+=`<h3>质量控制提示 <span class="muted small">（阈值：技术复孔 SD ≤ ${state.settings.techSdLimit}；NTC/No-RT Ct ≥ ${state.settings.ntcCtLimit}；可在「数据管理」调整）</span></h3>`;
   if(!q.warnings.length)h+='<p class="muted small">暂无质控提示（仍需人工核查熔解曲线、扩增效率与生物学重复）。</p>';
   else h+='<div class="alertbox"><ul>'+q.warnings.map(w=>`<li class="${w.level==='info'?'info':'warn'}">${esc(w.msg)}</li>`).join('')+'</ul></div>';
@@ -1308,8 +1260,7 @@ function ExpPage(r){
     const rEl=$('qp-ref'),cEl=$('qp-ctrl');
     if(rEl)rEl.oninput=()=>{d.reference=rEl.value.trim();markDirty()};
     if(cEl)cEl.oninput=()=>{d.control=cEl.value.trim();markDirty()};
-    const ndEl=$('qw-nd'),ctEl=$('qw-ct');
-    if(ndEl&&ctEl)ndEl.onchange=()=>{ctEl.disabled=ndEl.checked;if(ndEl.checked)ctEl.value=''};
+    QpcrPlate.bind(d,{change(){markDirty();render(true)},current:()=>expDraft?.data===d,attach:f=>Store.putFile(f)});
   }
   const fi=$('expFiles');
   if(fi)fi.onchange=guard(async()=>{
@@ -1434,26 +1385,6 @@ Object.assign(window.Actions,{
   wbTimerDone:guard(key=>{const d=expDraft&&expDraft.data;if(!d)return;const t=loadTimer(d.id);const s=t.steps.find(x=>x.key===key);if(s)s.done=true;if(t.activeKey===key)t.activeKey=null;saveTimer();render(true);if(s)toast('已完成「'+s.label+'」'+(t.activeKey?'':'，下一步：'+wbNextLabel(t,s)))}),
   wbTimerReset:guard(()=>{const d=expDraft&&expDraft.data;if(!d)return;const t=loadTimer(d.id);for(const s of t.steps){s.startedAt=null;s.endsAt=null;s.done=false}t.activeKey=null;t.alarmedKey=null;saveTimer();render(true)}),
   wbTimerRebuild:guard(()=>{const d=expDraft&&expDraft.data;if(!d)return;const t=loadTimer(d.id);ensureTimerSteps(t,d.id,true);saveTimer();render(true);toast('已按当前条件刷新步骤时长')}),
-  qpWell:guard(w=>{qpSel=w;render(true)}),
-  qpApplyWell:guard(()=>{
-    const d=expDraft.data,w=qpSel;if(!w)return;
-    const kind=$('qw-kind').value,ctTxt=$('qw-ct').value.trim(),nd=$('qw-nd')?$('qw-nd').checked:false;
-    let ct=null,ctStatus='';
-    if(nd){ctStatus='nd'}
-    else if(ctTxt!==''){if(!Number.isFinite(Number(ctTxt))||Number(ctTxt)<0)throw Error('Ct 无效：请输入非负数字，留空表示未录入，或勾选「未检出（Undetermined）」');ct=Number(ctTxt)}
-    const sample=$('qw-sample').value.trim(),gene=$('qw-gene').value.trim(),exclude=$('qw-exclude').checked;
-    const empty=(kind===''&&!sample&&!gene&&ct===null&&!exclude&&!nd);
-    if(empty){delete d.wells[w];qpSel=null;markDirty();render(true);return}
-    if(!nd&&ct===null&&(sample||gene||kind))ctStatus='missing';
-    d.wells[w]={kind,sample,gene,ct,ctStatus,bioRep:$('qw-bio').value.trim(),exclude,excludeReason:$('qw-exreason').value.trim()};
-    qpSel=w;markDirty();render(true);
-  }),
-  qpClearWell:guard(()=>{if(!expDraft||!qpSel)return;delete expDraft.data.wells[qpSel];qpSel=null;markDirty();render(true)}),
-  qpImportCt:guard(()=>{
-    const txt=$('qp-ct-text').value;if(!txt.trim())throw Error('请粘贴包含 Well,Ct 表头的 CSV/TSV');
-    expDraft.data.wells=Lab.ctImport(txt,expDraft.data.wells);markDirty();render(true);
-    toast('Ct 已导入草稿（'+Object.keys(expDraft.data.wells).length+' 个孔位有数据），请检查后「保存实验」');
-  }),
   qpCsv:guard(k=>{const d=expDraft.data;const csv=Lab.qpcrCsv(d,state.settings)[k];if(csv==null)throw Error('未知导出类型');download((d.id||'qPCR')+'_'+k+'.csv',csv,'text/csv;charset=utf-8');toast('已导出 '+k+'.csv')}),
   delFile:guard(idx=>{if(!expDraft)return;expDraft.data.files.splice(Number(idx),1);markDirty();render(true);toast('已从草稿移除附件，点击「保存实验」生效')}),
   saveExp:guard(saveExp),
@@ -1571,7 +1502,7 @@ async function importBackupFile(file){
   }
   st.audit.push({time:new Date().toISOString(),kind:wasV1?'V0.1 备份迁移导入':'备份恢复',reason:'来源文件 '+file.name});
   await commit('导入/恢复备份 '+file.name,s=>st);
-  expDraft=null;qpSel=null;
+  expDraft=null;
 }
 async function restoreBackup(name){
   if(!confirm('将用备份 '+name+' 替换当前全部数据。恢复前会自动下载当前备份（服务端也会自动保留快照）。继续？'))return;
@@ -1579,7 +1510,7 @@ async function restoreBackup(name){
   download('L1CAM-before-restore-'+Date.now()+'.json',JSON.stringify(await fullBackupObject(),null,2));
   st.audit.push({time:new Date().toISOString(),kind:'备份恢复',reason:'来源快照 '+name});
   await commit('从快照恢复 '+name,s=>st);
-  expDraft=null;qpSel=null;
+  expDraft=null;
 }
 async function restoreFullBackup(name){
   if(!confirm('将用完整备份包 '+name+' 替换当前全部数据，并同时恢复包内全部附件（当前数据库与附件会被覆盖；恢复前服务端会自动留底：JSON 快照 + 当前完整包）。继续？'))return;

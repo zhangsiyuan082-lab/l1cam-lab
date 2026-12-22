@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://lmhlvnzcvruwqcsaibwi.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'">
-<title>L1CAM 实验工作台 · V0.5</title>
+<title>L1CAM 实验工作台 · V0.6.0</title>
 <meta name="theme-color" content="#0f3b44">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,11 +16,12 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="style-ipad.css">
 
+<link rel="stylesheet" href="qpcr-plate.css">
 </head>
 <body>
 <div class="layout">
   <aside class="side">
-    <div class="brand"><small>L1CAM LAB MANAGER</small><div class="ver">V0.5.1 · 云同步</div><div class="tag">样本 · 实验 · 追溯</div></div>
+    <div class="brand"><small>L1CAM LAB MANAGER</small><div class="ver">V0.6.0 · 云同步</div><div class="tag">样本 · 实验 · 追溯</div></div>
     <nav id="nav"></nav>
     <div id="storeBadge" class="storebadge">…</div>
   </aside>
@@ -51,6 +52,8 @@
 <script src="zipb.js"></script>
 <script src="ipad-store.js"></script>
 <script src="app.js"></script>
+<script src="qpcr-reader.js"></script>
+<script src="qpcr-plate.js"></script>
 <script src="views.js"></script>
 <script src="ipad-app.js"></script>
 <datalist id="cultureLines"><option value="耐药维持线"><option value="无药实验线"><option value="待确认"></datalist><script src="cloud.js"></script></body>

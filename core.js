@@ -991,7 +991,7 @@ function toCsv(head,rows){ return [head.join(',')].concat(rows.map(r=>r.map(csvC
 function qpcrCsv(e,settings){
   const q=qpcr(e,settings);
   const raw=toCsv(['Well','Sample','BioSample','Gene','Ct','Exclude','ExcludeReason','Kind'],
-    Object.entries(e.wells||{}).map(([w,t])=>[w,t.sample||'',t.bioRep||'',t.gene||'',Number.isFinite(t.ct)?t.ct:'',t.exclude?'1':'0',t.excludeReason||'',t.kind||'']));
+    Object.entries(e.wells||{}).map(([w,t])=>[w,t.sample||'',t.bioRep||'',t.gene||'',Number.isFinite(t.ct)?t.ct:(t.ctStatus==='nd'?'ND':''),t.exclude?'1':'0',t.excludeReason||'',t.kind||'']));
   const qc=toCsv(['Sample','Gene','BioSample','N','MeanCt','SdCt','Wells','Flags'],q.rows.map(r=>[r.sample,r.gene,r.bioRep,r.n,r.mean,r.sd,r.wells.join(' '),r.flags.join('; ')]));
   const res=toCsv(['Sample','Gene','BioSample','N','MeanCt','SdCt','DeltaCt','DeltaDeltaCt','Fold(2^-ddCt)','Flags'],
     q.results.map(r=>[r.sample,r.gene,r.bioRep,r.n,r.meanCt,r.sdCt,r.deltaCt,r.deltaDeltaCt==null?'':r.deltaDeltaCt,r.fold==null?'':r.fold,r.flags.join('; ')]));

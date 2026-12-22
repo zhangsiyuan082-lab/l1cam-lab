@@ -1,8 +1,8 @@
 'use strict';
 /* L1CAM 实验工作台 · iPad 本地版 Service Worker：离线缓存应用外壳（不缓存任何实验数据；数据在 IndexedDB） */
-const CACHE='l1cam-ipad-v15';
+const CACHE='l1cam-ipad-v16';
 const ASSETS=[
-  './','./index.html','./style.css','./style-ipad.css','./cloud.js','./core.js','./seed-ipad.js','./zipb.js','./ipad-store.js','./app.js','./views.js','./ipad-app.js',
+  './','./index.html','./style.css','./style-ipad.css','./cloud.js','./core.js','./seed-ipad.js','./zipb.js','./ipad-store.js','./app.js','./qpcr-plate.css','./qpcr-reader.js','./qpcr-plate.js','./views.js','./ipad-app.js',
   './manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'
 ];
 self.addEventListener('install',e=>{
