@@ -794,19 +794,35 @@ function consumeForExperiment(s0,a){
   if(!Array.isArray(a.items)||!a.items.length) throw Error('没有可确认的消耗项');
   needReason(a);
   const time=timeOf(a), done=[];
+  const coverage=expCoverage(e,s),planned=new Map(wbEstimate(e).map(t=>[t.sampleId,t.volume]));
+  const seen=new Set();
   for(const it of a.items){
     const x=needSample(s,it.sampleId);
     if(x.status!=='实存') throw Error('样本 '+x.id+' 状态为「'+x.status+'」，不能消耗');
-    const qty=Number(it.qty)||0, vol=Number(it.volume)||0;
+    const unknown=x.volume==null,mode=it.mode||'measured';
+    const qty=mode==='whole'?1:Number(it.qty??0),vol=Number(it.volume??0);
+    if(!Number.isFinite(qty)||!Number.isFinite(vol)||vol!==r3(vol))throw Error('体积最多三位小数');
+    if(seen.has(x.id))throw Error('同一样本请合并登记');
+    seen.add(x.id);
+    if(mode!=='measured'&&(!unknown||e.type!=='WB'||!planned.has(x.id)||!['partial','whole'].includes(mode)||vol<=0))throw Error('消耗方式与样本不符');
+    if(mode==='whole'&&x.qty!==1)throw Error('仅剩一管时可整管核销');
+    if(mode==='partial'&&qty)throw Error('部分取用不能扣管数');
+    if(e.type==='WB'&&planned.has(x.id)){
+      const c=coverage[x.id],remaining=r3(planned.get(x.id)-(c?.volume||0));
+      if(c?.whole||remaining<=0||vol>remaining+EPS)throw Error(x.id+' 已覆盖或超出未登记量');
+      if(mode==='whole'&&vol!==remaining)throw Error('整管用完时请核对实际泳道用量');
+    }
     if(qty<0||vol<0) throw Error('消耗量不能为负');
     if(qty<=0&&vol<=0) continue;
     if(qty>0){ if(x.qty==null) throw Error(x.id+' 容器数量未知，请先盘点'); if(qty-x.qty>EPS) throw Error(x.id+' 容器数量不足'); x.qty=r3(x.qty-qty); if(x.qty<=EPS)x.qty=0; }
-    if(vol>0){ if(x.volume==null) throw Error(x.id+' 体积未知，请先盘点'); if(vol-x.volume>EPS) throw Error(x.id+' 体积不足'); x.volume=r3(x.volume-vol); if(x.volume<=EPS)x.volume=0; }
+    if(vol>0&&mode==='measured'){ if(unknown) throw Error(x.id+' 请选择部分取用或整管用完'); if(vol-x.volume>EPS) throw Error(x.id+' 体积不足'); x.volume=r3(x.volume-vol); if(x.volume<=EPS)x.volume=0; }
     let auto=0; if(qty>0&&x.qty===0) auto=clearOnEmpty(x);
     settle(x);
-    x.last='实验消耗 '+a.expId+': '+a.reason; x.updatedAt=time;
-    txPush(s,{opId:a.opId,sampleId:x.id,kind:'消耗',qtyDelta:r3(-qty),volumeDelta:r3(-(vol+auto)),qtyAfter:x.qty,volumeAfter:x.volume,autoClearedVolume:auto||undefined,exp:a.expId,reason:a.reason,time});
-    done.push({sampleId:x.id,qty:r3(qty),volume:r3(vol),qtyAfter:x.qty,volumeAfter:x.volume,status:x.status});
+    if(mode==='whole')x.volume=0;
+    const detail=mode==='partial'?' · 取用 '+vol+' μL，余量待核':mode==='whole'?' · 整管用完，上样 '+vol+' μL，原体积未知':'';
+    x.last='实验消耗 '+a.expId+': '+a.reason+detail; x.updatedAt=time;
+    txPush(s,{opId:a.opId,sampleId:x.id,kind:'消耗',qtyDelta:r3(-qty),volumeDelta:r3(-(vol+auto)),qtyAfter:x.qty,volumeAfter:x.volume,autoClearedVolume:auto||undefined,exp:a.expId,reason:a.reason+detail,time,mode,usedVolume:vol,volumeWasUnknown:unknown});
+    done.push({sampleId:x.id,mode,qty:r3(qty),volume:r3(vol),qtyAfter:x.qty,volumeAfter:x.volume,status:x.status});
   }
   if(!done.length) throw Error('消耗量为 0');
   s.operations.push({id:a.opId,kind:'消耗',time,exp:a.expId,items:done,reason:a.reason});
@@ -1342,7 +1358,8 @@ function healthCheck(s,opt){
     for(const t of est){
       const x=byId(t.sampleId); if(!x||!LIQUID.includes(x.type)) continue;
       const remain=x.volume; if(remain==null) continue;
-      if(t.volume>remain+EPS)
+      const covered=expCoverage(e,s)[t.sampleId];
+      if(!covered?.whole&&t.volume-(covered?.volume||0)>remain+EPS)
         overPlan.push({expId:e.id,sampleId:t.sampleId,msg:'计划上样 '+t.volume+' μL > 剩余 '+remain+' μL（'+proteinName(s,x)+'）'});
     }
   }

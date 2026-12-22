@@ -39,7 +39,35 @@ let tfSeq=1;                // 分装子样本自动编号序号
 let backupsCache=[], fullBackupsCache=[], fullBackupsLoaded=false, pendingImport=null, healthInfo=null, backupsLoaded=false;
 
 window.labDraftDirty=()=>!!expDraft?.dirty;
-function markDirty(){if(expDraft)expDraft.dirty=true}
+function markDirty(){
+  if(!expDraft)return;
+  expDraft.dirty=true;expDraft.localSaved=false;
+  if($('draftState'))$('draftState').textContent='未保存草稿';
+}
+const draftKey=id=>'localDraft:'+id;
+async function saveLocalDraft(){
+  const draft=expDraft,data=Lab.clone(draft.data);
+  const base=state.experiments.find(x=>x.id===draft.id);
+  await Store.metaPut(draftKey(draft.id),{data,base:JSON.stringify(base),time:new Date().toISOString()});
+  if(expDraft===draft&&JSON.stringify(draft.data)===JSON.stringify(data)){
+    draft.localSaved=true;draft.dirty=true;render(true);
+  }
+  toast('已保存本机草稿，不扣库存、不同步');
+}
+async function offerDraft(draft){
+  const record=await Store.metaGet(draftKey(draft.id));
+  if(!record||draft!==expDraft||draft.dirty||!$('restoreDraftSlot'))return;
+  const b=document.createElement('button');b.id='restoreDraftBtn';$('restoreDraftSlot').replaceChildren(b);
+  b.textContent='继续本机草稿 · '+fmtTime(record.time);
+  b.onclick=guard(()=>{
+    if(draft.dirty&&!confirm('用本机草稿替换当前未保存修改？'))return;
+    if(record.base!==JSON.stringify(state.experiments.find(x=>x.id===draft.id))){
+      download('draft-'+draft.id+'.json',JSON.stringify(record.data,null,2));
+      return toast('正式记录已变化，已导出草稿供对照，未覆盖实验','error');
+    }
+    draft.data=Lab.clone(record.data);draft.dirty=true;draft.localSaved=true;render(true);
+  });
+}
 function getExpDraft(id){
   const saved=state.experiments.find(e=>e.id===id);
   if(!saved)return null;
@@ -920,7 +948,7 @@ function wbBoardHtml(d){
       else if(c&&(c.whole||c.volume+1e-9>=it.volume))okTxt=coverTxt;
       else if(x.status!=='实存')okTxt=(coverTxt?coverTxt+'<br>':'')+'<span class="chip bad">'+esc(x.status)+'：确认时需勾选导入其历史消耗记录</span>';
       else if(x.volume!=null&&x.volume+1e-9>=it.volume-(c?.volume||0))okTxt=(coverTxt?coverTxt+'<br>':'')+'<span class="chip ok">可扣（余 '+Lab.r3(x.volume-it.volume+(c?.volume||0))+' μL）</span>';
-      else okTxt=(coverTxt?coverTxt+'<br>':'')+'<span class="chip bad">'+(x.volume==null?'体积未知，需先盘点':'余量不足')+'</span>';
+      else okTxt=(coverTxt?coverTxt+'<br>':'')+'<span class="chip bad">'+(x.volume==null?'可登记取用量，余量待核':'余量不足')+'</span>';
       return `<tr><td>${sampleLink(it.sampleId)}${nm!==it.sampleId?'<div class="small muted">'+esc(nm)+'</div>':''}</td><td>${it.volume} μL</td><td>${massTxt}</td><td>${x?esc(qtyText(x))+' · '+esc(volText(x))+' · 状态 '+esc(x.status)+' · 浓度 '+(x.concentration==null?'<span class="qty-unknown">未知</span>':x.concentration+' '+(x.concentrationUnit||'')):'<span class="warn">样本不存在</span>'}</td><td>${okTxt||'—'}</td></tr>`;
     }).join('')+'</tbody></table></div>';
     h+='<p class="small muted">扣库存只按「实际上样体积」扣减，不改变容器数量；样本浓度未知时不会计算实际上样质量。先出库后建 WB 时，可在确认弹窗导入历史「待关联消耗记录」，系统只扣未被覆盖的部分，不重复扣减。</p>';
@@ -930,7 +958,7 @@ function wbBoardHtml(d){
       h+='<div class="tblwrap" style="margin-top:6px"><table><thead><tr><th>已关联的历史消耗记录</th><th>样本</th><th>分配量</th><th>说明</th><th></th></tr></thead><tbody>'+links.map(l=>{const op=state.operations.find(o=>o.id===l.opId);return `<tr><td class="small">${esc(l.opId)}${op?' · '+esc(fmtTime(op.time))+' · '+esc(op.reason||''):''}</td><td>${sampleLink(l.sampleId)}</td><td>${l.whole?'整管核销（不按体积）':l.volume+' μL'}</td><td class="small">${esc(l.note||'')}</td><td><button class="sm" data-act="wbUnlinkConsume" data-id="${esc(l.opId)}">取消关联</button></td></tr>`}).join('')+'</tbody></table></div>';
       h+='<p class="small muted">取消实验关联 ≠ 撤销实际消耗：只解除与本实验的关联，库存流水与扣减保持不变；错误通过纠正流水处理。</p>';
     }
-    h+=`<div class="row"><button class="primary" data-act="wbConfirmConsume">确认实际消耗并扣库存（可导入待关联消耗）</button><span class="muted small">已确认/已关联批次：${(d.consumedOpIds||[]).length?(d.consumedOpIds||[]).map(esc).join('、'):'无'}</span></div>`;
+    h+=`<div class="row"><button class="primary" data-act="wbConfirmConsume">登记实际消耗（可关联历史流水）</button><span class="muted small">已确认/已关联批次：${(d.consumedOpIds||[]).length?(d.consumedOpIds||[]).map(esc).join('、'):'无'}</span></div>`;
   }
   return h;
 }
@@ -1087,6 +1115,7 @@ async function saveExp(){
     return s;
   });
   const saved=state.experiments.find(x=>x.id===d.id);
+  if(Store.mode==='idb')Store.metaPut(draftKey(d.id),null).catch(()=>toast('实验已保存，本机旧草稿未清除','error'));
   expDraft={id:d.id,data:Lab.clone(saved),dirty:false};
   render(true);
 }
@@ -1111,6 +1140,7 @@ function assignLane(d){
 }
 function confirmWbConsume(){
   const d=expDraft;if(!d)return;
+  if(d.dirty)throw Error('请先保存实验，再登记实际消耗。本机草稿不会扣库存');
   const e=d.data,est=Lab.wbEstimate(e),cov=Lab.expCoverage(e,state);
   if(Lab.PLAN_STATUSES.includes(e.status))throw Error('当前状态为「'+e.status+'」：请先把实验状态改为「执行中」或之后并保存，再确认实际消耗（计划阶段不扣库存）');
   if(!est.length)return toast('泳道中还没有填写「样本 + 上样体积」','error');
@@ -1131,7 +1161,7 @@ function confirmWbConsume(){
       <div><b>${nm}</b> <span class="small muted">(${esc(it.sampleId)} · ${esc(x?x.status:'样本不存在')}${x&&x.volume!=null?' · 当前 '+x.volume+' μL':(x?' · 体积未知':'')})</span></div>
       <div class="small" style="margin:2px 0">预计上样 <b>${it.volume} μL</b>${c?(' · 已关联历史消耗 '+(c.whole?'整管核销':c.volume+' μL')):''} · <span data-need-txt="${esc(it.sampleId)}">还需新扣减 <b>${need}</b> μL</span></div>
       ${un.length?`<details ${un.length<=3?'open':''}><summary class="small">导入该样本的历史待关联消耗记录（${un.length} 条，含已耗尽样本）</summary>${opRows}</details>`:''}
-      <div data-newrow="${esc(it.sampleId)}" ${need>0&&!exhaustedOut?'':'hidden'} style="margin-top:4px">${exhaustedOut?`<span class="warn small" data-need-warn="${esc(it.sampleId)}">样本状态「${esc(x?x.status:'不存在')}」：不能新增消耗；需勾选导入历史消耗记录覆盖剩余 ${need} μL</span>`:`<label class="inline">本次新扣减 μL <input type="number" step="any" data-vol="${esc(it.sampleId)}" value="${need}" style="width:90px"></label>`}</div>
+      <div data-newrow="${esc(it.sampleId)}" ${need>0&&!exhaustedOut?'':'hidden'} style="margin-top:4px">${exhaustedOut?`<span class="warn small" data-need-warn="${esc(it.sampleId)}">样本状态「${esc(x?x.status:'不存在')}」：不能新增消耗；需勾选导入历史消耗记录覆盖剩余 ${need} μL</span>`:`<label class="inline">本次实际取用 μL <input type="number" step="any" data-vol="${esc(it.sampleId)}" value="${need}" style="width:90px"></label>${x.volume==null?`<label class="blk">余量未知，请选择<select data-use="${esc(it.sampleId)}"><option value="">请选择实际情况</option><option value="partial">部分取用，剩余体积待核</option>${x.qty===1?'<option value="whole">最后一管已用完，标记耗尽</option>':''}<option value="skip">本次暂不登记</option></select></label>`:""}`}</div>
     </div>`;
   }).join('');
   openDialog('确认实际消耗 · '+e.id,`
@@ -1162,13 +1192,17 @@ function confirmWbConsume(){
       const inp=mb.querySelector('[data-vol="'+cesc(it.sampleId)+'"]');
       const v=inp?(Number(inp.value)||0):0;
       if(!Number.isFinite(v)||v>need+0.000001)throw Error("新扣减量超过未覆盖体积 "+need+" μL");
-      if(v>0)items.push({sampleId:it.sampleId,volume:v});
+      const choice=mb.querySelector('[data-use="'+cesc(it.sampleId)+'"]');
+      const mode=choice?choice.value:'measured';
+      if(!mode)throw Error(it.sampleId+' 请先选择实际取用情况');
+      if(mode==='skip')continue;
+      if(v>0)items.push({sampleId:it.sampleId,volume:v,mode});
       else{
         const x=state.samples.find(s=>s.id===it.sampleId);
         throw Error('样本 '+(x?x.id:it.sampleId)+' 仍有 '+need+' μL 未被历史消耗覆盖'+(x&&x.status!=='实存'?'（状态「'+x.status+'」，不能新增消耗；请勾选导入其历史消耗记录）':'，请填写本次新扣减体积'));
       }
     }
-    if(!linkOps.length&&!items.length)throw Error('没有需要新扣减或新关联的内容：本次上样已被历史消耗记录覆盖（不会重复扣减）');
+    if(!linkOps.length&&!items.length)throw Error('没有新增消耗：已覆盖或暂不登记，未扣库存');
 
     const opId='consume:'+e.id+':'+crypto.randomUUID();
     const reason=$('wb-c-reason').value.trim()||('实验消耗 '+e.id);
@@ -1202,17 +1236,17 @@ function confirmWbConsume(){
       const warn=mb.querySelector('[data-need-warn="'+cesc(it.sampleId)+'"]');
       if(warn)warn.textContent='样本状态「'+((state.samples.find(s=>s.id===it.sampleId)||{}).status||'不存在')+'」：不能新增消耗；需勾选导入历史消耗记录覆盖剩余 '+need+' μL';
       const vol=mb.querySelector('[data-vol="'+cesc(it.sampleId)+'"]');
-      if(vol&&!(ev&&ev.target===vol))vol.value=need>0?need:0;
+      if(vol&&(!ev||ev.target.matches('[data-imp-op],[data-imp-vol]')))vol.value=need>0?need:0;
     }
   };
-  mb.addEventListener('input',recalc);mb.addEventListener('change',recalc);
+  mb.oninput=recalc;mb.onchange=recalc;
   recalc();
 }
 function ExpPage(r){
   const e=getExpDraft(r.id);
   if(!e){V.innerHTML='<div class="empty">实验不存在或已删除。<a href="#/experiments">返回实验档案</a></div>';return}
   const d=e.data,isWB=d.type==='WB',chk=Lab.expCheck(d),stg=Lab.expStage(d),wst=isWB?Lab.wbActualStatus(d):null;
-  let h=`<div class="row"><h2 style="margin:0">${esc(d.id)} · ${isWB?'WB 工作台':'qPCR 工作台'}</h2>${e.dirty?'<span class="chip warn">未保存草稿</span>':'<span class="chip ok">已保存</span>'}<div class="spacer"></div><button class="primary" id="saveExpBtn">保存实验</button><button id="discardExpBtn">放弃草稿</button></div>`;
+  let h=`<div class="row"><h2 style="margin:0">${esc(d.id)} · ${isWB?'WB 工作台':'qPCR 工作台'}</h2><span id="draftState" class="chip">${e.localSaved?'本机草稿已保存':e.dirty?'未保存草稿':'已保存'}</span><span id="restoreDraftSlot"></span><div class="spacer"></div><button id="saveDraftBtn">保存草稿</button><button class="primary" id="saveExpBtn">保存实验</button><button id="discardExpBtn">放弃草稿</button></div>`;
   h+=`<div class="row" style="margin-top:8px;gap:6px"><span class="small muted">计划 / 实际 / 结果（分开记录）：</span>
     <span class="chip ${stg.hasPlan?'ok':'info'}">计划：${stg.hasPlan?'已保存':'未填'}</span>
     <span class="chip ${stg.hasActual?(wst&&wst.level!=='complete'?'warn':'ok'):'warn'}">${esc(stg.actualLabel)}</span>
@@ -1258,8 +1292,10 @@ function ExpPage(r){
   if($('xm-datasource'))$('xm-datasource').oninput=()=>{d.dataSource=$('xm-datasource').value;markDirty()};
   bindInput('xm-result',v=>d.result=v);bindInput('xm-quality',v=>d.quality=v);bindInput('xm-review',v=>d.review=v);
   bindInput('xm-conclusion',v=>d.conclusion=v);bindInput('xm-next',v=>d.next=v);bindInput('xm-plan',v=>d.plan=v);bindInput('xm-actual',v=>d.actual=v);
+  $('saveDraftBtn').onclick=guard(saveLocalDraft);
+  if(Store.mode==='idb')offerDraft(e).catch(err=>toast(err.message,'error'));
   $('saveExpBtn').onclick=guard(saveExp);
-  $('discardExpBtn').onclick=()=>{if(!confirm('放弃当前未保存的草稿修改？'))return;expDraft=null;render(true)};
+  $('discardExpBtn').onclick=guard(async()=>{if(!confirm('放弃本实验的修改，并清除本机草稿？'))return;await Store.metaPut(draftKey(d.id),null);expDraft=null;render(true)});
   if(isWB){
     if($('assignLane'))$('assignLane').onclick=guard(()=>assignLane(d));
     V.querySelectorAll('[data-wbc]').forEach(inp=>{inp.oninput=()=>{d.wb.common=Object.assign({},d.wb.common||{});d.wb.common[inp.dataset.wbc]=inp.value;markDirty()}});
