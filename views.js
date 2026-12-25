@@ -738,9 +738,97 @@ function transformDialog(kind,srcId,prefillReason){
 }
 
 /* ================= 实验列表 / 新建 ================= */
+function rtBenchSummary(d){
+  const b=d.rtBench,rt=b?.rt;
+  const stage=rt?.mode==='cdna'?'已有 cDNA':rt?.mode==='rna'?(rt.finished?'逆转录已完成':'逆转录待完成'):'模板来源待确认';
+  const summary=b
+    ? '上样单快照 · '+stage+' · 已安排 '+Object.keys(b.items||{}).length+' 孔'
+    : '从 RNA 开始，或选用已有 cDNA。逐孔勾选后，可在本机继续。';
+  return `<div class="row ipad-bar" style="margin:12px 0 0;gap:12px">
+    <button type="button" id="openRTBench" class="primary" style="min-height:44px;font-weight:600">逆转录与逐孔上样</button>
+    <div style="flex:1 1 230px;overflow-wrap:anywhere"><b>${esc(summary)}</b>
+      <div>${b?'最新勾选进度请打开上样单查看。':''}上样单独立记录，不改动下方孔位和 Ct。</div>
+    </div></div>`;
+}
+function openRTBench(d){
+  const dialog=document.createElement('dialog');
+  dialog.id='rtBenchDialog';
+  dialog.setAttribute('aria-labelledby','rtBenchTitle');
+  dialog.innerHTML=`<style>
+    #rtBenchDialog{width:min(1520px,98vw);height:97vh;height:97dvh;max-width:100vw;max-height:100dvh;border:0;border-radius:14px;overflow:hidden;padding:0;color:var(--ink);background:var(--bg);box-shadow:0 16px 56px #082e3a44}
+    #rtBenchDialog[open]{display:flex;flex-direction:column}
+    #rtBenchDialog::backdrop{background:#062d38aa}
+    #rtBenchDialog header{padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+    #rtBenchDialog button{min-height:44px}
+    #rtBenchDialog iframe{display:block;width:100%;flex:1;min-height:0;border:none}
+    #rtBenchTitle{font-size:16px;flex:1 1 180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--brand)}
+    #rtBenchInfo{margin:3px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    @media(max-width:680px){
+      #rtBenchDialog{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+      #rtBenchDialog header{padding:6px 10px}
+      #rtBenchDialog #rtBenchTitle{flex-basis:80px}
+      #rtBenchDialog button{font-size:14px;padding:6px 9px}
+    }
+  </style>
+  <header><div class="row">
+    <strong id="rtBenchTitle">${d?esc(d.id)+' · 逆转录与逐孔上样':'独立上样单 · 练习 / 新建'}</strong>
+    ${d?'<button type="button" id="rtBenchSave" class="primary" disabled>写入本机草稿</button>':''}
+    <button type="button" id="rtBenchClose" autofocus>关闭</button>
+  </div><p id="rtBenchInfo" role="status" aria-live="polite">正在打开上样单…</p></header>`;
+  const frame=document.createElement('iframe'),save=dialog.querySelector('#rtBenchSave'),info=dialog.querySelector('#rtBenchInfo');
+  const hint=d?'勾选进度留在本机。写入草稿会保存当前上样单和本次实验的其他修改。保存实验后，已登录账号可同步。':'独立上样单仅保存在本机，不关联实验，也不会同步。';
+  const loadError='上样单未载入，可能仍在使用旧缓存。请关闭后联网刷新平台，再重新打开。';
+  function status(message,error=false){
+    info.textContent=message;
+    info.style.color=error?'var(--danger)':'';
+  }
+  function loadFailed(message){
+    frame.hidden=true;
+    frame.style.display='none';
+    if(save)save.disabled=true;
+    status(message,true);
+  }
+  frame.title='逆转录与逐孔上样';
+  frame.style.visibility='hidden';
+  frame.onerror=()=>loadFailed(loadError);
+  frame.onload=()=>{
+    if(!dialog.open)return;
+    try{
+      const api=frame.contentWindow;
+      if(typeof api?.currentRTBoard!=='function'||(d&&typeof api.connectExperiment!=='function'))return loadFailed(loadError);
+      if(d&&api.connectExperiment(Lab.clone({id:d.id,title:d.title,wells:d.wells||{},board:d.rtBench||null}))!==true)return loadFailed(loadError);
+      frame.style.visibility='visible';
+      if(save)save.disabled=false;
+      status(hint);
+    }catch(err){loadFailed(err.name==='SecurityError'?loadError:err.message||loadError)}
+  };
+  if(save)save.onclick=async()=>{
+    save.disabled=true;
+    try{
+      if(expDraft?.data!==d)throw Error('实验已切换，请关闭后从当前实验重新打开上样单。');
+      const board=Lab.clone(frame.contentWindow.currentRTBoard());
+      if(!board?.rt||!board.items)throw Error('上样单数据不完整，请先检查逆转录和孔位设置。');
+      if($('restoreDraftBtn')&&!expDraft.localSaved&&!confirm('本机已有一份未恢复的草稿。用当前实验和上样单替换这份本机草稿吗？'))return;
+      d.rtBench=board;
+      markDirty();
+      await saveLocalDraft();
+      status('已写入本机草稿，未同步。继续勾选后请再次写入。关闭后可点「保存实验」更新正式记录。');
+    }catch(err){status('未写入本机草稿。'+(err.message||String(err)),true)}
+    finally{save.disabled=false}
+  };
+  const close=()=>dialog.close();
+  dialog.querySelector('#rtBenchClose').onclick=close;
+  dialog.onclose=()=>{window.removeEventListener('hashchange',close);dialog.remove()};
+  frame.src='./qpcr-bench.html';
+  dialog.append(frame);
+  document.body.append(dialog);
+  dialog.showModal();
+  window.addEventListener('hashchange',close);
+}
 function expListPage(type,title,desc){
   V.innerHTML=`<div class="row"><h2 style="margin:0">${title}</h2><div class="spacer"></div>
     ${type!=='qPCR'?'<button class="primary" data-act="newExp" data-id="WB">＋ 新建 WB 实验</button>':''}
+    ${type==='qPCR'?'<button type="button" id="practiceRTBench" style="min-height:44px">练习 / 新建上样单</button>':''}
     ${type!=='WB'?'<button class="primary" data-act="newExp" data-id="qPCR">＋ 新建 qPCR 实验</button>':''}</div>
     <p class="muted small">${desc||''}</p>
     <div class="toolbar"><input id="ef-kw" placeholder="搜索编号 / 标题 / 任务 / 目的" value="${esc(expFilter.kw)}">
@@ -755,6 +843,20 @@ function expListPage(type,title,desc){
       return true;
     }).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.id).localeCompare(String(a.id)));
     $('ef-rows').innerHTML=rows.map(e=>`<tr><td><a href="#/exp/${encodeURIComponent(e.id)}"><b>${esc(e.id)}</b></a></td><td>${esc(e.type)}</td><td>${esc(e.title||'')}</td><td>${esc(e.date||'')}</td><td>${esc(e.exp||'—')}</td><td>${statusChip(e.status)}</td><td>${(e.files||[]).length}</td><td class="small muted">${esc(fmtTime(e.updatedAt||e.createdAt))}</td><td><a class="btn sm" href="#/exp/${encodeURIComponent(e.id)}">打开</a></td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">暂无匹配的实验</div></td></tr>';
+  }
+  if(type==='qPCR')$('practiceRTBench').onclick=guard(()=>openRTBench());
+  if(type==='WB'&&window.loadLocalBcaReview){
+    const anchor=$('ef-kw').closest('.toolbar');
+    window.loadLocalBcaReview().then(note=>{
+      if(!note||!anchor.isConnected)return;
+      const block=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p');
+      block.className='ipad-bar';
+      const lines=note.trim().split(/\r?\n/);
+      title.textContent=lines.shift()+' · 仅本机';
+      title.style.cssText='cursor:pointer;font-weight:600';
+      body.textContent=lines.join('\n')+'\n未写入库存或上样浓度，不参与同步。';
+      body.style.whiteSpace='pre-line';block.append(title,body);anchor.before(block);
+    }).catch(()=>{});
   }
   $('ef-kw').oninput=fill;$('ef-status').onchange=fill;fill();
 }
@@ -1205,6 +1307,7 @@ function ExpPage(r){
     <span class="chip ${stg.hasResult?'ok':'info'}">结果：${stg.hasResult?'已填':'未填'}</span>
     <span class="chip ${(d.files||[]).length?'ok':'info'}">附件 ${(d.files||[]).length}</span>
     <span class="chip info">阶段：${esc(stg.stage)}</span></div>`;
+  if(d.type==='qPCR')h+=rtBenchSummary(d);
   h+=`<div class="params" style="margin-top:12px">
     <label>标题<input id="xm-title" value="${esc(d.title||'')}"></label>
     <label>日期<input id="xm-date" type="date" value="${esc(d.date||'')}"></label>
@@ -1245,6 +1348,7 @@ function ExpPage(r){
   bindInput('xm-result',v=>d.result=v);bindInput('xm-quality',v=>d.quality=v);bindInput('xm-review',v=>d.review=v);
   bindInput('xm-conclusion',v=>d.conclusion=v);bindInput('xm-next',v=>d.next=v);bindInput('xm-plan',v=>d.plan=v);bindInput('xm-actual',v=>d.actual=v);
   $('saveDraftBtn').onclick=guard(saveLocalDraft);
+  if(d.type==='qPCR')$('openRTBench').onclick=guard(()=>openRTBench(d));
   if(Store.mode==='idb')offerDraft(e).catch(err=>toast(err.message,'error'));
   $('saveExpBtn').onclick=guard(saveExp);
   $('discardExpBtn').onclick=guard(async()=>{if(!confirm('放弃本实验的修改，并清除本机草稿？'))return;await Store.metaPut(draftKey(d.id),null);expDraft=null;render(true)});
@@ -1670,7 +1774,7 @@ window.Views={
   sample:Sample,
   experiments:()=>expListPage('','实验档案','全部实验档案；WB 与 qPCR 共用同一档案入口，支持按状态与关键词筛选。'),
   wb:()=>expListPage('WB','WB 工作台','可视化泳道设计、计划 / 实际参数分离、确认实际消耗后才扣库存。'),
-  qpcr:()=>expListPage('qPCR','qPCR 工作台','可视化 96 孔排板、Ct 导入、质控提示与 2^-ΔΔCt 计算，可导出 CSV。'),
+  qpcr:()=>expListPage('qPCR','qPCR 工作台','打开实验可记录逆转录、逐孔上样和 Ct。练习用的独立上样单仅保存在本机。'),
   exp:ExpPage,
   tasks:tasksPage,
   ledger:ledgerPage,

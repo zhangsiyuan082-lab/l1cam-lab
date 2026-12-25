@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'">
+<title>逆转录与 qPCR 上样单 · 96 孔</title>
+<style>
+:root{--ink:#183947;--muted:#536a75;--line:#d4dfe3;--teal:#066657;--wash:#e0f3ed;--paper:#fff;--gold:#925006}
+*{box-sizing:border-box}body{background:#f1f5f6;color:var(--ink);font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;margin:0}
+h1,h2,h3,p{margin:0}button,select,input,textarea{font:inherit;color:inherit;max-width:100%}button,select,input{border:1px solid #c3d1d7;background:white;border-radius:8px;padding:7px 12px;min-height:37px}
+button,select{cursor:pointer}button{font-weight:600;touch-action:manipulation}button:hover:not(:disabled){border-color:#0e766b;box-shadow:0 0 0 1px #0e766b55}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2575bd;outline-offset:2px}
+.primary{background:#086556;color:white;border:1px solid #086556}.primary:hover:not(:disabled){background:#004e43}
+header{background:white;border-bottom:1px solid var(--line)}.shell{width:min(1240px,96%);margin:auto}.bar,.row,.controls,.title,.brand,.chips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar,.row,.title{justify-content:space-between}.bar{min-height:67px;padding:10px 0}
+h1{font-size:21px;letter-spacing:-.5px}h2{font-size:17px}.brand b{font-size:13px;color:var(--muted);font-weight:500}.brand svg{width:34px;height:34px}
+.controls{gap:7px}.controls button,.controls select{font-size:14px}#picker{max-width:235px;font-weight:600}
+main{padding:12px 0 22px}.tag{font-size:12px;background:#fff1d9;color:#844509;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap}.muted,small{color:var(--muted);font-size:13px}.alert{color:#9b4500!important}#headtip{font-size:13px;flex:1;min-width:220px}
+#save{font-size:12px;color:#49636b;margin-left:auto}
+.stages{margin:11px 0 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.step{position:relative;display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:white;overflow:hidden;padding:10px 14px 12px;text-align:left}
+.step span{border-radius:50%;width:24px;height:24px;background:#eff4f6;font:700 14px/24px "Segoe UI";text-align:center}
+.step.on{border-color:#188878;color:#065d51;background:#f5fffc}.step.on span{background:#076757;color:white}.step i{margin-left:auto;font-style:normal;font-size:14px}
+.step s{position:absolute;bottom:0;left:0;right:0;background:#e0e9ed;height:4px}.step s b{background:#1d9886;height:100%;display:block}
+.focus{background:#133e50;border-radius:12px;color:white;display:flex;align-items:center;gap:17px;padding:13px 18px;min-height:98px}
+.where{min-width:100px;border-right:1px solid #ffffff45;padding-right:18px}.where span{font-size:12px;color:#c4dedf;display:block}.where b{font-size:38px;line-height:1.15;display:block;letter-spacing:.2px}
+.what{flex:1;min-width:0}.what h2{font-size:21px;line-height:1.4;overflow-wrap:anywhere}.what p{font-size:14px;color:#deedf2;margin-top:3px}.what strong{color:#92efda}
+.focus__act{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.focus button{background:transparent;border:1px solid #a5c2cc;color:white;min-height:44px}.focus button.act{background:#acf0d7;color:#104937;font-size:17px;min-width:142px;border-color:transparent}.focus button.hold{color:#ffe4ac}
+.focus button:hover:not(:disabled){border-color:white;box-shadow:0 0 0 1px #fff}.panel{border-radius:11px;background:white;border:1px solid var(--line);padding:14px 17px;margin-top:11px}
+.chips{font-size:13px;gap:12px}.chip{display:inline-flex;align-items:center;gap:5px}.chip em{width:13px;height:13px;background:var(--col);border:1px solid #14324819;border-radius:3px}
+.plate{display:grid;grid-template-columns:135px repeat(12,minmax(0,1fr));gap:4px;margin:7px 0}
+.label,.number,.corner{display:flex;align-items:center;justify-content:center;color:#536d79;font-size:13px;font-weight:600}.number.active{background:#103e50;color:white;border-radius:5px}.label,.corner{justify-content:flex-start;gap:10px;min-width:0}.label b{font-size:16px;width:19px;text-align:center;flex-shrink:0}
+.label span{font-size:13px;color:#233f4d;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.label.active b{color:#076451;background:#d6f2e8;border-radius:4px}
+.pad,.well{border-radius:6px;height:47px;min-width:0}.pad{background:#f3f6f8;color:#a2b6c1;display:grid;place-items:center;font-size:13px}.pad.low{height:23px}
+.well{text-align:left;display:flex;flex-direction:column;justify-content:center;padding:2px 7px;position:relative;border:1px solid #123d5010;background:var(--col);line-height:1.25;color:#143b49;min-height:0;overflow:hidden}
+.well .pos{font:700 14px/1.25 "Segoe UI",sans-serif}.well .tgt{display:block;font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.well .mark{position:absolute;right:6px;top:5px;font-size:13px;width:17px;height:17px;text-align:center;line-height:15px;border-radius:50%;border:1px solid #28485566}
+.well[data-ctl="1"]{border-bottom:3px solid #d08a33}.well.now{outline:3px solid #005f55;outline-offset:-2px;background:#08695a;color:white;box-shadow:0 0 0 1px white}.well.now .mark{background:#fff;color:#006052;border-color:transparent}
+.well.done{background:#eef4f2;color:#446c65}.well.done .mark{color:white;background:#16735e;border-color:#16735e}
+.well.idle{background:#f3f6f7;color:#637784;opacity:1}.well.idle .mark{display:none}
+.well.check{background:#fff0cc;border:2px dashed #b56902;color:#844700}.well.check .mark{background:#a94e07;color:white;border-color:transparent}
+.well.water{opacity:1;background:#e9eff4;color:#577385}.well.stopped{color:#667883;opacity:1;background:#e8edf1}
+.foot{border-top:1px solid #e3eaed;margin-top:12px;padding-top:9px;gap:4px;font-size:13px;color:#476472}
+#flags:not(:empty){margin-top:9px;background:#fff4e2;border-radius:6px;padding:7px 11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;color:#854600}
+#flags button{font-size:13px;padding:3px 8px;min-height:30px;border-color:#d2a367}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}th,td{padding:6px 5px;border-bottom:1px solid #e0e8ec;white-space:nowrap}th{font-size:13px;color:#4b6372;font-weight:600;background:#f2f6f7}tbody tr:last-child td{border:0}th:first-child,td:first-child{text-align:left;padding-left:10px}
+.scroll{overflow-x:auto;margin-top:10px}.mix td{font-size:14px;padding:5px 4px}.mix td:first-child{padding-left:10px;font-weight:700;border-left:5px solid var(--col)}
+.mix label{display:flex;align-items:center;justify-content:center;gap:5px;padding:3px 4px;cursor:pointer;border-radius:6px;font-weight:600}.mix input{width:16px;height:16px;min-height:0;margin:0;accent-color:#0c7460}.mix label:has(input:checked){color:#006150;background:#e6f5f0}
+.mixfoot{font-size:13px;color:#516775;margin-top:5px}.mixfoot b{color:#354f5d}
+#memo{display:block;width:100%;padding:9px 12px;font-size:14px;resize:vertical;border:1px solid var(--line);border-radius:7px;margin-top:8px;min-height:50px}footer{font-size:13px;color:#4d6672;padding:12px 3px}
+dialog{border:none;border-radius:15px;padding:22px;color:inherit;max-height:92vh;max-width:94vw;width:820px;box-shadow:0 12px 50px #102f4536}dialog::backdrop{background:#16334575}dialog h2{font-size:20px;margin-bottom:4px}#review{width:460px}dialog p{margin:6px 0 12px;font-size:14px}dialog .controls{margin-top:18px;justify-content:flex-end}
+dialog label{display:flex;flex-direction:column;align-items:stretch;font-size:13px;gap:5px}dialog input{padding:6px 8px;width:100%;min-width:0;font-size:14px}.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#editgrid td{padding:4px 3px}#editgrid input{min-width:125px}#editgrid th input{font-weight:bold}#editgrid button{min-height:30px;padding:3px 7px;font-size:13px}#editgrid td:last-child{width:35px}
+#editerror{margin:9px 0;color:#9d3106;font-size:14px;font-weight:600}#draftsum{font-weight:600;color:#075c52;margin-top:12px}
+.mini{font-size:13px;padding:4px 10px;min-height:31px}.formrow{margin:13px 0 5px}.printOnly{display:none}
+@media(max-width:990px){.shell{width:97%}.bar{gap:6px}.brand b{display:none}.controls button,.controls select{font-size:13px;padding:6px 8px}.plate{grid-template-columns:111px repeat(12,minmax(0,1fr));gap:3px}.label{gap:4px}.label span{font-size:12px}.well{padding:2px 4px}.well .mark{width:14px;height:14px;font-size:11px;right:3px;line-height:12px}.well .tgt{font-size:11px}.panel{padding:11px}.focus{gap:13px;padding:10px 13px}.what h2{font-size:18px}.focus button{padding:6px 9px}.focus button.act{min-width:115px}.where{min-width:72px;padding-right:10px}.where b{font-size:31px}}
+@media(max-width:760px){.shell{width:96%}.bar{justify-content:center}.brand{width:100%;justify-content:space-between}.brand h1{margin-right:auto;font-size:18px}.brand b{display:block;font-size:12px}.bar .controls{gap:4px;width:100%}#picker{flex:1;min-width:100px;max-width:none}.controls button,.controls select{font-size:12px;padding:4px 6px;min-height:33px}.brand svg{width:25px;height:25px}
+main{padding-top:8px}.step span{display:none}.step i{font-size:12px;margin:0}.step{font-size:13px;gap:0;justify-content:space-around;flex-wrap:wrap;padding:7px 3px 9px}.stages{gap:4px;margin:7px 0}.focus{flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:1}.focus__act{width:100%;justify-content:stretch;gap:6px}.focus button{font-size:14px;flex:1;min-height:37px}.focus button.act{font-size:15px;flex:2}.where{min-width:58px}.what h2{font-size:16px}.what p{font-size:12px}.where b{font-size:27px}.panel{padding:8px;margin-top:8px}.plate{grid-template-columns:20px repeat(12,minmax(0,1fr));gap:2px}.label span,.corner,.well .tgt,.well .mark:empty{display:none}.corner{display:block;font-size:0}.label b,.number{font-size:12px}.well .pos{font-size:11px}.well{padding:2px 0;align-items:center;border-radius:4px}.well .mark{position:static;width:13px;height:13px;margin-top:2px}.well.now{outline-width:2px}.chips{font-size:12px;gap:8px}.pad,.well{height:40px}.pad.low{height:17px}.fields{grid-template-columns:repeat(3,minmax(0,1fr))}.row,.title{gap:5px}#headtip{font-size:12px}#save{display:block;margin:0;font-size:11px}h2{font-size:15px}.muted,.foot,.mixfoot{font-size:12px}.mix{min-width:640px}dialog{padding:14px}}
+</style>
+<style>
+@page{size:A4 landscape;margin:8mm}
+@media print{
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{margin:0;background:white;font-size:10pt}.shell{width:100%}header,.stages,.focus,#save,.screen,.foot,#flags,footer,.bar .controls,#memo,dialog{display:none!important}
+main{padding:0}.printOnly{display:block}.printOnly.top{display:flex;align-items:baseline;justify-content:space-between;font-size:14pt;font-weight:700;margin-bottom:5px}
+.panel{padding:6px 10px;border:1px solid #acbdc6;border-radius:0;margin-top:7px;break-inside:avoid}.plate{grid-template-columns:120px repeat(12,minmax(0,1fr));gap:3px;margin:3px 0}
+.plate .well{padding:2px 4px;height:40px;display:grid;grid-template-columns:auto 1fr;column-gap:3px;align-content:center;background:var(--col);color:#123544;outline:0;border:1px solid #92a5b1;opacity:1}
+.plate .well .pos{font-size:12px}.plate .well .tgt{font-size:11px;display:block}.well .mark{display:none}.plate .well .printOnly{grid-column:1/-1;font-size:12px}.plate .pad{height:40px}.pad.low{height:18px}.number.active{background:none;color:inherit}.plate .well.water{background:#eef2f6}
+.scroll{overflow:visible;margin-top:3px}.mix td,.mix th{padding:3px;font-size:12px}.mix label{padding:1px}.mix input{display:none}.mixfoot,.muted,#headtip,.chips,.tag{font-size:11px}.panel h2{font-size:14px}.nomemo{display:none!important}#printmemo{white-space:pre-wrap;overflow-wrap:anywhere}.printkey{font-size:11px;margin:4px 0 1px}
+}
+</style><style>
+[hidden]{display:none!important}
+#path{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 0}
+#path button{display:flex;align-items:center;gap:10px;min-height:57px;text-align:left;padding:8px 14px}
+#path button[aria-pressed=true]{border-color:#0a7364;background:#e5f6f0;color:#075d4e;box-shadow:inset 0 -3px #097463}
+#path strong{font-size:16px}#path small{font-weight:400;margin-left:auto}
+#path i{border:1px solid #bdd3d2;display:grid;place-items:center;border-radius:50%;font:700 15px/1 Arial;width:28px;height:28px}
+#path [aria-pressed=true] i{background:var(--teal);color:white;border:none}
+#rtPanel{padding-bottom:16px}
+#rtPanel .rtTop{border-bottom:1px solid #dbe6e8;padding-bottom:11px}
+.rtToggle{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rtToggle button[aria-pressed=true]{color:white;background:#096859;border-color:#096859}
+.rtFields{display:grid;grid-template-columns:1.4fr repeat(5,1fr);gap:11px;margin-top:9px}
+#rtPanel label{font-size:13px;font-weight:500;display:flex;gap:4px;flex-direction:column;min-width:0;color:#465f6e}
+#rtPanel input:not([type=checkbox]){min-width:0;width:100%;font-size:15px;font-weight:600;padding:6px 9px;color:#133743;line-height:1.2;height:37px}
+#rtPanel input:disabled{background:#f2f6f7;opacity:1}
+#rtPanel input[type=checkbox]{accent-color:#066657;width:19px;height:19px;min-height:0;flex:none;margin:0}
+#rtPanel label.tick{display:inline-flex;flex-direction:row;justify-content:center;align-items:center;gap:7px;cursor:pointer;font-size:14px;color:inherit;min-width:51px;min-height:32px;padding:4px 6px;border-radius:6px}
+#rtPanel label.tick:has(:checked){background:#e2f3ef;color:#075646}
+#rtPanel .numberIn{max-width:106px}
+#rtPanel h3{margin-top:14px;font-size:15px}
+.rtBanner{border-radius:9px;background:#114654;display:flex;align-items:center;gap:10px 15px;padding:11px 15px;color:white;margin-top:12px;flex-wrap:wrap}
+.rtBanner .rtNext{flex:1;min-width:200px}.rtNext b{font-size:16px}.rtBanner small{color:#c4e3df;display:block}
+.rtBanner button{background:#a9efd7;color:#103d3d;border-color:transparent}.rtBanner .mini{background:transparent;color:white;border:1px solid #75a3a9}
+#rtPanel .scroll{border-radius:7px;border:1px solid #dae5e7}
+#rtPanel th,#rtPanel td{font-size:14px;padding:7px}
+#rtPanel th{font-size:13px}#rtPanel td:first-child,#rtPanel th:first-child{position:sticky;left:0;background:#f2f6f7;z-index:1;max-width:210px;white-space:normal;overflow-wrap:anywhere}
+#rtPanel tr.rtCurrent td{background:#edfaf6}
+#rtPanel .rtNo td:first-child{background:#fff3e2;color:#794304}
+#rtPanel .tick.rtActive{outline:2px solid #0f8172}
+#rtPanel .rtNo .tick.rtActive{outline-color:#b76c13}
+#rtPanel .rtWarn,#rtBlock{margin-top:9px;color:#874406;background:#fff4df;padding:8px 11px;font-size:14px;border-radius:7px}
+.rtTail{margin-top:12px;padding-top:10px;border-top:1px solid #d8e4e6}
+#rtPanel .rtLine{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:9px}
+#rtPanel .rtLine label{flex:1;min-width:126px}
+#rtPanel .rtLine label:first-child{flex:2}
+#rtPanel .rtRun{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+#rtPanel .rtRun label{flex-direction:row;align-items:center;gap:7px}
+#rtPanel .rtRun input:not([type=checkbox]){width:67px;text-align:center}
+#rtPanel .rtRun b{color:#607982;font-weight:500}
+#rtSetup textarea{width:100%;padding:9px;font-size:15px;border-radius:7px;border:1px solid #c7d5db}
+#rtPanel table{min-width:720px}
+#rtPanel td:first-child{min-width:123px}
+#rtPanel input.numberIn{min-width:82px}
+@media print{
+ #editMix,#planQ,#headtip,#badge{display:none!important}
+ .rtHand{margin:7px 0;padding:7px 0;border-bottom:1px solid #dbe4e7;font-size:13px;line-height:1.85}
+ .rtHand strong{font-size:15px}
+ #qWork::before{content:attr(data-print);display:block;font-weight:700;font-size:17px;padding-bottom:4px}
+ #rtPanel #rtScroll td{height:37px}
+ #rtPanel input::placeholder{color:transparent}
+ #rtPanel td .printOnly{font-size:14px;white-space:nowrap}
+ #rtPanel .rtTail p{display:none}
+ #qSection .rtHand{line-height:2.1}
+ #rtPanel .rtTail.row,#rtPanel .rtTop .rtToggle{display:none!important}
+ #rtPanel .rtFields,#rtPanel .rtLine,#rtPanel .rtRun,#rtPanel h3,#rtPanel .rtTail{margin-top:4px;padding-top:2px}
+ #rtPanel .rtTop{padding-bottom:3px}
+ #rtPanel .rtFields{grid-template-columns:1.4fr repeat(5,1fr)}
+ #rtPanel .rtFields label,#rtPanel label,#rtPanel small{font-size:11px;gap:1px}
+ #rtPanel .rtRun label{font-size:12px}
+ #rtPanel label.tick{font-size:12px;min-height:22px;padding:1px 4px}
+ #rtPanel .rtLine input,#rtPanel .rtFields input,#rtPanel .rtRun input{max-height:23px}
+ #rtPanel .scroll table tr :is(td,th){padding:2px 5px}
+ #rtPanel .scroll table tr td:first-child{position:static}
+ #rtPanel .scroll table tr td input:not([type=checkbox]){height:23px;max-height:23px}
+ #rtPanel .rtWarn,#rtPanel p.muted{margin:3px 0!important;font-size:11px}
+ #rtPanel .rtWarn{padding:3px 6px}
+ #rtPanel .scroll table{min-width:0}
+ #rtPanel #rtScroll{overflow:visible}
+ #rtPanel #rtScroll input[type=checkbox]{width:15px;height:15px}
+ #rtPanel .rtTop h2::after{content:" · 从 RNA 开始"}
+ #rtPanel:has([data-action=cdna][aria-pressed=true]) .rtTop h2::after{content:" · 已有 cDNA，跳过"}
+}
+@media screen and (max-width:750px){
+ #rtPanel .scroll{overflow:visible;border:none}
+ #rtPanel table,#rtPanel tbody{display:block;min-width:0}
+ #rtPanel thead{display:none}
+ #rtPanel tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:8px 0}
+ #rtPanel tr.rtCurrent{border-color:var(--teal)}
+ #rtPanel td{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;white-space:normal;padding:6px 1px;border:0;font-size:13px}
+ #rtPanel td:first-child{min-width:0;max-width:none;position:static;grid-column:span 3;align-items:flex-start;padding-left:8px;font-size:15px}
+ #rtPanel td:last-child{grid-area:1/4;text-align:center;background:#f2f6f7;font-weight:600}
+ #rtPanel td:nth-child(2),#rtPanel td:nth-child(3){grid-column:span 2;border-bottom:1px solid #dae5e7}
+ #rtPanel td:nth-child(2)::before{content:"RNA 浓度 (ng/µL)"}#rtPanel td:nth-child(3)::before{content:"配对 −RT"}
+ #rtPanel td:nth-child(4)::before{content:"RNA µL"}#rtPanel td:nth-child(5)::before{content:"水 µL"}
+ #rtPanel td:nth-child(6)::before{content:"Mix µL"}#rtPanel td:nth-child(7)::before{content:"酶 / 对照 µL"}
+ #rtPanel td::before{font-size:12px;color:#45636b}
+ #rtPanel td label.tick{font-size:13px;gap:4px;padding:3px 1px;min-height:34px;flex-wrap:wrap}
+ #rtPanel td input.numberIn{max-width:115px;text-align:center}
+ #rtPanel .rtRun label{white-space:nowrap}
+}
+@media(max-width:920px){.rtFields{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#path small{display:none}#rtPanel td,#rtPanel th{padding:4px}}
+@media(max-width:600px){#path{gap:5px}#path button{padding:7px;gap:6px;min-height:44px}#path strong{font-size:14px}#path i{width:21px;height:21px}#rtPanel label{font-size:12px}.rtFields{grid-template-columns:repeat(2,minmax(0,1fr))}#rtPanel td:first-child,#rtPanel th:first-child{max-width:112px}#rtPanel .rtRun label{font-size:13px}#rtPanel .rtRun b{display:none}.rtBanner{padding:9px 10px;position:sticky;top:0;z-index:3}.rtToggle button{font-size:13px}.rtBanner .rtNext{min-width:100%}.bar .controls{flex-wrap:wrap}}
+@media print{#path,.rtBanner,.rtToggle,#rtPanel button,#rtBlock,#rtPanel .screen{display:none!important}#rtPanel,#rtPanel[hidden]{display:block!important;break-after:page;break-inside:auto}#qSection[hidden]{display:block!important}#rtPanel tr{break-inside:avoid}#rtPanel td,#rtPanel th{padding:4px;font-size:12px}#rtPanel input:not([type=checkbox]){height:28px;min-height:0;font-size:13px;padding:3px}#rtPanel .scroll{overflow:visible}#rtPanel .tick.rtActive{outline:none}main:has(#rtPanel[data-only=yes]) #qSection{display:none!important}#rtPanel[data-only=yes]{break-after:auto}}
+
+</style></head>
+<body>
+<header><div class="shell bar"><div class="brand">
+<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#086556"/><g fill="#fff"><circle cx="10" cy="10" r="2.6"/><circle cx="18" cy="10" r="2.6"/><circle cx="26" cy="10" r="2.6"/><circle cx="10" cy="18" r="2.6"/><circle cx="10" cy="26" r="2.6"/></g><path d="M16 22L20 26L28 16" fill="none" stroke="#aff2d4" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>
+<h1 id="plateTitle">RT-qPCR 上样单</h1><b>96 孔板</b></div>
+<div class="controls"><select id="picker" aria-label="切换板"></select><button id="newRT" class="primary">新建逆转录</button><button id="new">新建板</button><button id="export">备份</button><button id="import">恢复</button><button id="print">打印</button><input type="file" id="file" accept="application/json,.json" hidden></div></div></header>
+<main class="shell">
+<div class="printOnly top"><span id="printtitle"></span><span>qPCR　·　96 孔</span></div>
+<div class="row"><span id="badge" class="tag"></span><span id="headtip"></span><span id="save" role="status"></span></div>
+<div id="path"><button id="goRT"><i>1</i><strong>逆转录</strong><small id="rtStat"></small></button><button id="goQ"><i>2</i><strong>qPCR 上样</strong><small id="qStat"></small></button></div><section class="panel" id="rtPanel"></section>
+<section id="qSection"><div id="rtBlock"></div><button class="primary" id="planQ" style="margin-top:12px">设置孔位</button><div id="qWork"><nav class="stages" id="steps" aria-label="分步记录"></nav>
+<div class="focus">
+<div class="where"><span id="prefix"></span><b id="pos"></b></div>
+<div class="what" aria-live="polite"><h2 id="instruction"></h2><p id="last"></p></div>
+<div class="focus__act"><button id="undo">撤销</button><button class="hold" id="hold">待核对</button><button id="advance" class="act">确认</button></div>
+</div>
+<div id="flags"></div>
+<div class="panel">
+<div class="row"><h2 id="total"></h2><div id="legend" class="chips"></div></div>
+<div id="plate" class="plate"></div>
+<div id="printkey" class="printOnly printkey"></div>
+<div class="row foot"><span id="route"></span><span>点实际完成的孔也能打勾。忘了是否加过，先标待核对。</span></div>
+</div>
+<div class="panel">
+<div class="row"><h2>按引物配液　<span class="muted">单位 µL</span></h2><button id="editMix" class="mini">核对每孔配方</button><span id="mixhint" class="muted"></span></div>
+<div class="scroll"><table class="mix" id="mix"></table></div>
+<div class="mixfoot" id="formula"></div>
+<div class="mixfoot" id="required"></div>
+</div>
+<div class="printOnly rtHand"><strong>上机前复核</strong>　□ 已核对实际孔位和加样体积　　□ 已核对 NTC 与 No-RT　　□ 已记录待核对的孔<br>最后完成孔 ________　　待核对孔 ____________　　备注 ____________________________________________________</div></div></section><div class="panel" id="notepanel"><div class="row"><h2>本板备注</h2><span class="muted screen">记录换管、漏加、疑似重复等情况</span></div><textarea id="memo" rows="2" placeholder="例如 B3 的 cDNA 待核实，勿直接补加。"></textarea><p class="printOnly" id="printmemo"></p></div>
+<footer>勾选仅代表手动记录。进度保存在打开本文件的浏览器里，换设备或移动文件前请点“备份”，再在另一台设备的上样单里点“恢复”。</footer>
+</main>
+<dialog id="rtSetup"><h2>逆转录样本清单</h2><p>先按 RNA 样本建管，稍后再排 qPCR 孔位。每个独立样本填一行，不重复填写技术复孔。</p><label>批次名<input id="rtName" maxlength="65"></label><label style="margin-top:10px">样本名<textarea id="rtNames" placeholder="每行一个样本名" rows="7"></textarea></label><p id="rtErr" class="alert" role="alert"></p><div class="controls"><button id="rtCancel">取消</button><button id="rtOK" class="primary">生成管单</button></div></dialog><dialog id="review"><h2 id="reviewTitle"></h2><p id="reviewText"></p><div class="controls" id="reviewActions"></div></dialog>
+<dialog id="mixSetup"><h2>核对 qPCR 每孔配方</h2><p>体积单位为 µL。以实物为准，2× Mix 应占总体积的一半。如果 Mix 已含参比染料，单加的参比填 0。</p><div class="fields" id="editRecipe"></div><p id="mixErr" class="alert"></p><div class="controls"><button id="mixCancel">取消</button><button id="mixOK" class="primary">应用本板配方</button></div></dialog><dialog id="editor">
+<h2>新建一块板</h2><p><span id="editorHint">从当前布局复制，所有勾选归零，原板单独保留。</span></p>
+<label>板名<input id="name" maxlength="65" autocomplete="off"></label>
+<div class="row formrow"><h3>样本与孔位</h3><div class="controls" style="margin-top:0"><button class="mini" id="addnrt">＋ 配对 No-RT 行</button><button id="addrow" class="mini">＋ 样本</button><button id="addcol" class="mini">＋ 引物</button><button id="dropcol" class="mini">移除末列</button></div></div>
+<p class="muted">连续孔填 B2-B4，分开的孔填 B2 B4 B6。把无模板对照的样本名写为 NTC。配对对照写为 样本名_NoRT。未用的位置留空，整行不用可移除。</p>
+<div class="scroll"><table id="editgrid"></table></div>
+<div class="formrow"><label>仅装水的孔（不计入 NTC 或配液量）<input id="water" placeholder="没有则留空"></label></div>
+<h3 class="formrow">每孔配方 <small>同一块板共用，单位 µL</small></h3>
+<div class="fields" id="composition"></div>
+<p class="muted">示例按 AQ601、正反引物各 10 µM、单独加 50× 参比染料计算。请核实实物。若 Mix 已含参比，勿重复加，按实际说明调整用水量。</p>
+<div id="draftsum"></div>
+<div id="editerror" role="alert"></div><div class="controls"><button id="cancelEdit">取消</button><button id="start" class="primary">新建并开始记录</button></div>
+</dialog>
+<script src="qpcr-bench.js"></script></body></html>
